@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -9,6 +10,9 @@ pipeline {
     environment {
         IMAGE_REPO = 'sivasankari0041/server-cicd'
         DOCKERHUB_CREDENTIALS = 'dockerhub'
+
+        KUBECONFIG = '/var/lib/jenkins/.kube/config'
+
         K8S_NAMESPACE = 'shan-web'
         K8S_DEPLOYMENT = 'webapp'
         K8S_CONTAINER = 'nginx'
@@ -38,6 +42,8 @@ pipeline {
                     test -f style.css
                     test -f script.js
                     test -f Dockerfile
+                    test -f deployment.yaml
+                    test -f service.yaml
                     echo "Application files validated."
                 '''
             }
@@ -62,7 +68,9 @@ pipeline {
                     )
                 ]) {
                     sh '''
+                        set -eu
                         set +x
+
                         echo "$DOCKERHUB_TOKEN" | docker login \
                           --username "$DOCKERHUB_USER" --password-stdin
 
@@ -78,6 +86,9 @@ pipeline {
             steps {
                 sh '''
                     set -eu
+
+                    kubectl create namespace "$K8S_NAMESPACE" \
+                      --dry-run=client -o yaml | kubectl apply -f -
 
                     kubectl apply -f deployment.yaml
                     kubectl apply -f service.yaml
